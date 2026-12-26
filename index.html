@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827"><meta name="description" content="Amharic and English voice to text editor">
+<link rel="manifest" href="./manifest.webmanifest"><title>ድምፅ ጽሑፍ Pro</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#141f31;--panel2:#1b2a40;--text:#edf4ff;--muted:#9aabc2;--accent:#43c6ac;--line:#293b53;--danger:#ff7272}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,"Noto Sans Ethiopic",sans-serif;min-height:100vh}
+body.light{color-scheme:light;--bg:#f2f6fb;--panel:#fff;--panel2:#e9f0f8;--text:#172338;--muted:#63738a;--accent:#087f70;--line:#d5dfeb}
+header{position:sticky;top:0;background:var(--bg);z-index:2;border-bottom:1px solid var(--line);padding:14px max(16px,calc((100vw - 760px)/2));display:flex;justify-content:space-between;align-items:center}
+h1{font-size:19px;margin:0}main{max-width:760px;margin:auto;padding:18px 14px 50px}.sub{color:var(--muted);font-size:13px;margin:5px 0 16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:15px;margin:12px 0}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.row>*{flex:1}
+button,select,input{font:inherit}button,select{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:12px;padding:10px 12px;cursor:pointer}
+button.primary{background:var(--accent);color:#06251f;border:0;font-weight:700}button.danger{color:var(--danger)}button:disabled{opacity:.45;cursor:not-allowed}
+#editor{width:100%;min-height:220px;resize:vertical;background:var(--panel2);border:1px solid var(--line);border-radius:14px;color:var(--text);padding:14px;font:20px/1.8 system-ui,"Noto Sans Ethiopic",sans-serif;outline:none}
+#status{color:var(--muted);font-size:13px;margin:10px 2px}.recording{color:#ff7373!important}
+.tools{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}.tools button{flex:1;min-width:58px}
+h2{font-size:16px;margin:0 0 12px}.note{padding:12px;border:1px solid var(--line);border-radius:12px;margin:8px 0}.note p{white-space:pre-wrap;overflow-wrap:anywhere;margin:7px 0}.note small{color:var(--muted)}
+input[type=search]{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:11px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#263b50;color:white;padding:10px 16px;border-radius:30px;display:none;z-index:5}
+@media(min-width:600px){main{padding-top:26px}.panel{padding:20px}}
+</style></head>
+<body><header><h1>🎙️ ድምፅ ጽሑፍ Pro</h1><button id="themeBtn" aria-label="Theme">☀️ / 🌙</button></header>
+<main><p class="sub">ድምፅህን ወደ ጽሑፍ ቀይር፤ አርትዕ አድርግና አስቀምጥ።</p>
+<section class="panel"><div class="row"><select id="lang"><option value="am-ET">አማርኛ</option><option value="en-US">English</option></select><button id="start" class="primary">🎙️ መቅዳት ጀምር</button><button id="stop" disabled>⏹ አቁም</button></div><div id="status">ለመጀመር የቋንቋ ምርጫ አድርግ።</div>
+<textarea id="editor" placeholder="እዚህ ጽሑፍህ ይታያል..."></textarea>
+<div class="tools"><button data-add="።">።</button><button data-add="፣">፣</button><button data-add="፤">፤</button><button data-add="፧">፧</button><button id="smaller">A−</button><button id="larger">A+</button></div>
+<div class="row"><button id="copy">📋 ቅዳ</button><button id="save" class="primary">💾 አስቀምጥ</button><button id="share">↗ አጋራ</button><button id="clear" class="danger">🗑 አጥፋ</button></div></section>
+<section class="panel"><h2>🎧 የድምፅ ማስታወሻ</h2><p class="sub">ይህ የድምፅ ፋይል ይቀዳል፤ በራሱ ወደ ጽሑፍ አይቀይርም።</p><div class="row"><button id="audioStart">⏺ ድምፅ ቅዳ</button><button id="audioStop" disabled>⏹ አቁም</button></div><div id="audioOut"></div></section>
+<section class="panel"><h2>📚 የተቀመጡ ማስታወሻዎች</h2><input id="search" type="search" placeholder="ፈልግ..."><div class="tools"><button data-filter="all">ሁሉም</button><button data-filter="today">ዛሬ</button></div><div id="notes"></div></section>
+<p class="sub">ማስታወሻዎችህ በዚህ ስልክ ውስጥ ብቻ ይቀመጣሉ። የድምፅ መለየት በአሳሽ ድጋፍና በኢንተርኔት ላይ ይመረኮዛል።</p>
+</main><div id="toast"></div>
+<script>
+const $=id=>document.getElementById(id), editor=$('editor');let recognition=null,recording=false,mediaRecorder=null,chunks=[];
+const getNotes=()=>JSON.parse(localStorage.getItem('vt_notes')||'[]');const setNotes=x=>localStorage.setItem('vt_notes',JSON.stringify(x));
+function toast(s){$('toast').textContent=s;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2100)}
+$('themeBtn').onclick=()=>{document.body.classList.toggle('light');localStorage.setItem('vt_theme',document.body.classList.contains('light')?'light':'dark')};
+if(localStorage.getItem('vt_theme')==='light')document.body.classList.add('light');
+editor.value=localStorage.getItem('vt_draft')||'';editor.oninput=()=>localStorage.setItem('vt_draft',editor.value);
+function makeRecognition(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){toast('ይህ አሳሽ የድምፅ ወደ ጽሑፍ ባህሪን አይደግፍም።');return null}const r=new SR();r.lang=$('lang').value;r.continuous=true;r.interimResults=true;r.onresult=e=>{let final='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)final+=t+' '}if(final)editor.value+=(editor.value?' ':'')+final;localStorage.setItem('vt_draft',editor.value)};r.onerror=e=>{$('status').textContent='ስህተት፦ '+e.error};r.onend=()=>{recording=false;$('start').disabled=false;$('stop').disabled=true;$('status').textContent='ቀረጻው ተጠናቋል።'};return r}
+$('start').onclick=()=>{recognition=makeRecognition();if(!recognition)return;recognition.lang=$('lang').value;try{recognition.start();recording=true;$('start').disabled=true;$('stop').disabled=false;$('status').textContent='🔴 እየሰማ ነው...'}catch(e){toast('እንደገና ለመጀመር ጠብቅ።')}};
+$('stop').onclick=()=>{if(recognition&&recording)recognition.stop()};
+document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const a=editor.selectionStart,z=editor.selectionEnd;editor.setRangeText(b.dataset.add,a,z,'end');editor.focus();editor.dispatchEvent(new Event('input'))});
+let font=20;$('larger').onclick=()=>editor.style.fontSize=(font=Math.min(34,font+2))+'px';$('smaller').onclick=()=>editor.style.fontSize=(font=Math.max(14,font-2))+'px';
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(editor.value);toast('ተቀድቷል')}catch(e){editor.select();document.execCommand('copy');toast('ተቀድቷል')}};
+$('save').onclick=()=>{if(!editor.value.trim())return toast('መጀመሪያ ጽሑፍ አስገባ።');const n=getNotes();n.unshift({id:Date.now(),text:editor.value,date:new Date().toISOString()});setNotes(n);render();toast('ተቀምጧል')};
+$('clear').onclick=()=>{if(confirm('ጽሑፉን ማጥፋት ትፈልጋለህ?')){editor.value='';editor.dispatchEvent(new Event('input'))}};
+$('share').onclick=async()=>{if(navigator.share){try{await navigator.share({title:'ድምፅ ጽሑፍ Pro',text:editor.value})}catch(e){}}else $('copy').click()};
+function render(){const q=$('search').value.toLowerCase();$('notes').innerHTML='';getNotes().filter(n=>n.text.toLowerCase().includes(q)).forEach(n=>{const d=document.createElement('article');d.className='note';const p=document.createElement('p');p.textContent=n.text;const sm=document.createElement('small');sm.textContent=new Date(n.date).toLocaleString();const row=document.createElement('div');row.className='tools';[['ክፈት',()=>{editor.value=n.text;editor.dispatchEvent(new Event('input'));scrollTo({top:0,behavior:'smooth'})}],['ሰርዝ',()=>{setNotes(getNotes().filter(x=>x.id!==n.id));render()}]].forEach(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;row.append(b)});d.append(sm,p,row);$('notes').append(d)})}
+$('search').oninput=render;render();
+$('audioStart').onclick=async()=>{try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});chunks=[];mediaRecorder=new MediaRecorder(stream);mediaRecorder.ondataavailable=e=>chunks.push(e.data);mediaRecorder.onstop=()=>{const url=URL.createObjectURL(new Blob(chunks,{type:'audio/webm'}));const a=document.createElement('a');a.href=url;a.download='voice-note.webm';a.textContent='⬇ የድምፅ ማስታወሻ አውርድ';$('audioOut').replaceChildren(a);stream.getTracks().forEach(t=>t.stop())};mediaRecorder.start();$('audioStart').disabled=true;$('audioStop').disabled=false}catch(e){toast('Microphone ፈቃድ አልተሰጠም።')}};
+$('audioStop').onclick=()=>{if(mediaRecorder&&mediaRecorder.state!=='inactive')mediaRecorder.stop();$('audioStart').disabled=false;$('audioStop').disabled=true};
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script></body></html>
